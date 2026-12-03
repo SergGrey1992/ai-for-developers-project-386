@@ -1,0 +1,29 @@
+# AGENTS.md
+
+Учебный проект Хекслета «Календарь звонков». Сейчас это каркас: API с `GET /health` и React-страница проверки API; каталога встреч и бронирования ещё нет.
+
+## Структура
+
+```text
+apps/api              Fastify API
+apps/web              React + Vite
+packages/contract     TypeSpec-контракт → OpenAPI
+packages/sdk          сгенерированный TypeScript-клиент
+```
+
+## Команды
+
+Установка, запуск, сборка и проверки описаны в `README.md`. Используйте mise, а не системные `node`/`pnpm`; прямые pnpm-команды запускайте через `mise exec --`.
+
+- `mise run check` — обязательная полная проверка перед коммитом и пушем; её же запускает CI.
+- Свежий клон: `mise trust && mise install && mise run install`.
+- Один тест: `mise exec -- pnpm --filter @call-calendar/api exec vitest run src/app.test.ts` (для web аналогично с `@call-calendar/web`).
+
+## Генерация
+
+`packages/contract/main.tsp` → `openapi.yaml` → SDK и типы API. Сгенерированные файлы в `packages/contract/openapi/`, `packages/sdk/src/generated/` и `apps/api/src/generated/` нельзя редактировать вручную — меняйте контракт и запускайте `mise run gen`.
+
+## Конвенции
+
+- Сообщения коммитов — Conventional Commits: `feat: ...`, `fix: ...`, `chore: ...`.
+- UI-тексты и названия тестов — на русском.
