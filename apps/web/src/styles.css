@@ -28,6 +28,7 @@ body {
 
 .header-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
 }
 
@@ -64,9 +65,14 @@ body {
   outline-offset: 2px;
 }
 
-.hero {
+.hero,
+.features,
+.closing {
   max-width: 72rem;
   margin: 0 auto;
+}
+
+.hero {
   padding: 4rem 1.5rem;
   border-radius: 1.5rem;
   background: linear-gradient(135deg, #ede9fe, #dbeafe 60%, #e0f2fe);
@@ -87,8 +93,6 @@ body {
 }
 
 .features {
-  max-width: 72rem;
-  margin: 0 auto;
   padding: 4rem 1.5rem;
 }
 
@@ -123,8 +127,6 @@ body {
 }
 
 .closing {
-  max-width: 72rem;
-  margin: 0 auto;
   padding: 0 1.5rem 4rem;
   text-align: center;
 }

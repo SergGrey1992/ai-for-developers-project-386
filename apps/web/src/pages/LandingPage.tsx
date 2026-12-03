@@ -15,15 +15,21 @@ const features = [
   },
 ];
 
+function BookCallLink() {
+  return (
+    <Link className="button" to="/booking">
+      Записаться
+    </Link>
+  );
+}
+
 export function LandingPage() {
   return (
     <>
       <header className="header">
         <span className="logo">Календарь звонков</span>
         <nav className="header-actions" aria-label="Основная навигация">
-          <Link className="button" to="/booking">
-            Записаться
-          </Link>
+          <BookCallLink />
           <button
             className="button button-secondary"
             type="button"
@@ -40,9 +46,7 @@ export function LandingPage() {
           <p className="hero-text">
             Выберите тип встречи и свободный слот на ближайшие две недели. Регистрация не нужна.
           </p>
-          <Link className="button" to="/booking">
-            Записаться
-          </Link>
+          <BookCallLink />
         </section>
 
         <section className="features">
@@ -59,9 +63,7 @@ export function LandingPage() {
 
         <section className="closing">
           <p>Выберите удобное время — это займёт пару минут.</p>
-          <Link className="button" to="/booking">
-            Записаться
-          </Link>
+          <BookCallLink />
         </section>
       </main>
     </>
