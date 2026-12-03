@@ -1,6 +1,7 @@
 node_modules/
 dist/
 coverage/
+.agents/
 pnpm-lock.yaml
 README.md
 .github/workflows/hexlet-check.yml
