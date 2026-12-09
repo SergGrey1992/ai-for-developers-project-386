@@ -481,3 +481,35 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+.field-hint {
+  margin: 0;
+  color: #4b5563;
+  font-size: 0.875rem;
+}
+
+.guest-form {
+  margin-top: 1rem;
+}
+
+.success-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.success-details dt {
+  color: #4b5563;
+}
+
+.success-details dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.success-actions {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
