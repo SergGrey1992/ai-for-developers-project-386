@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Учебный проект Хекслета «Календарь звонков». Сейчас есть API с `GET /health`, главная страница-лендинг и заглушка страницы записи `/booking`; каталога встреч и записи ещё нет.
+Учебный проект Хекслета «Календарь звонков». Реализовано: типы встреч, слоты на 14 дней, запись без пересечений, интерфейсы владельца и гостя, браузерный e2e-сценарий. Данные хранятся в памяти и сбрасываются при перезапуске API.
 
 ## Структура
 
@@ -8,6 +8,7 @@
 apps/api              Fastify API
 apps/web              React + Vite
 packages/contract     TypeSpec-контракт → OpenAPI
+apps/e2e              Playwright-сценарий (Chromium)
 packages/sdk          сгенерированный TypeScript-клиент
 ```
 
@@ -15,8 +16,8 @@ packages/sdk          сгенерированный TypeScript-клиент
 
 Установка, запуск, сборка и проверки описаны в `README.md`. Используйте mise, а не системные `node`/`pnpm`; прямые pnpm-команды запускайте через `mise exec --`.
 
-- `mise run check` — обязательная полная проверка перед коммитом и пушем; её же запускает CI.
-- Свежий клон: `mise trust && mise install && mise run install`.
+- `mise run check` — обязательная полная проверка перед коммитом и пушем (генерация, lint, format, типы, `test`, `test:e2e`); её же запускает CI.
+- Свежий клон: `mise trust && mise install && mise run install` (ставит и Chromium).
 - Один тест: `mise exec -- pnpm --filter @call-calendar/api exec vitest run src/app.test.ts` (для web аналогично с `@call-calendar/web`).
 
 ## Генерация
