@@ -27,6 +27,10 @@ const fieldMessages: Record<string, Record<string, string>> = {
     minimum: "Укажите длительность от 1 до 540 минут.",
     maximum: "Укажите длительность от 1 до 540 минут.",
   },
+  date: {
+    required: "Укажите дату в формате ГГГГ-ММ-ДД.",
+    type: "Укажите дату в формате ГГГГ-ММ-ДД.",
+  },
 };
 
 function fieldFromDetail(detail: ValidationDetail): string {

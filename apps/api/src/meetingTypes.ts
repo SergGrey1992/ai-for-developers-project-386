@@ -5,6 +5,7 @@ import type { CreateMeetingTypeRequest, MeetingType } from "./generated/types.ge
 export type MeetingTypesStore = {
   list: () => MeetingType[];
   create: (input: CreateMeetingTypeRequest) => MeetingType;
+  getById: (id: string) => MeetingType | undefined;
 };
 
 export function createMeetingTypesStore(): MeetingTypesStore {
@@ -24,6 +25,9 @@ export function createMeetingTypesStore(): MeetingTypesStore {
 
       meetingTypes.unshift(meetingType);
       return meetingType;
+    },
+    getById(id) {
+      return meetingTypes.find((meetingType) => meetingType.id === id);
     },
   };
 }
