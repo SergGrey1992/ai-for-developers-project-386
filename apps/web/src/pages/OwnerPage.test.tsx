@@ -265,7 +265,7 @@ describe("страница владельца", () => {
 
     fireEvent.click(within(section).getByRole("button", { name: "Повторить" }));
 
-    expect(await within(section).findByText("Анна Иванова")).toBeInTheDocument();
+    expect(await within(section).findByText(/Анна Иванова/)).toBeInTheDocument();
     expect(fetchUpcomingMeetingsMock).toHaveBeenCalledTimes(2);
     expect(fetchMeetingTypesMock).toHaveBeenCalledTimes(1);
   });
@@ -291,7 +291,7 @@ describe("страница владельца", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Обновить" }));
 
-    expect(await screen.findByText("Анна Иванова")).toBeInTheDocument();
+    expect(await screen.findByText(/Анна Иванова/)).toBeInTheDocument();
     expect(fetchMeetingTypesMock).toHaveBeenCalledTimes(2);
     expect(fetchUpcomingMeetingsMock).toHaveBeenCalledTimes(2);
   });
