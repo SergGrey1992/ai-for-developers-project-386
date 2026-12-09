@@ -31,6 +31,14 @@ run = "pnpm run typecheck"
 description = "Запустить тесты"
 run = "pnpm run test"
 
+[tasks."install:browser"]
+description = "Установить Chromium для Playwright"
+run = "pnpm --filter @call-calendar/e2e run install:browser"
+
+[tasks."test:e2e"]
+description = "Браузерный сценарий Playwright на настоящих API и web"
+run = "pnpm run gen && pnpm --filter @call-calendar/e2e run test:e2e"
+
 [tasks.check]
 description = "Генерация кода, линтер, форматирование, типы и тесты"
 run = "pnpm run check"
