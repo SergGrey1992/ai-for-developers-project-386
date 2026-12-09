@@ -117,6 +117,17 @@ mise run test       # Vitest
 mise run gen        # TypeSpec → OpenAPI → SDK
 ```
 
+### Браузерный сценарий (Playwright)
+
+Сценарий `apps/e2e` запускает настоящие API (порт 3100) и web (порт 5180) и проходит в Chromium путь «владелец создаёт тип → гость записывается → владелец видит встречу». Chromium устанавливается один раз отдельной задачей:
+
+```bash
+mise run install:browser
+mise run test:e2e
+```
+
+В `mise run check` этот сценарий пока не входит.
+
 ## Git-хуки и CI
 
 - `hk` устанавливает `pre-commit` (линтер и форматтер для изменённых файлов) и `pre-push` (`mise run check`). Установить хуки: `mise exec -- hk install`.

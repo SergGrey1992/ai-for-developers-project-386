@@ -337,6 +337,7 @@ export function BookingPage({ now }: BookingPageProps) {
                 return (
                   <button
                     key={date}
+                    data-date={date}
                     type="button"
                     role="radio"
                     aria-checked={selected}
