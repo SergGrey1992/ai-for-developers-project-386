@@ -110,7 +110,7 @@ export function OwnerPage() {
         durationMinutes: Number(trimmed.durationMinutes),
       });
       setMeetingTypes((current) => [created, ...current]);
-      setLoadState("ready");
+      setLoadState((current) => (current === "error" ? current : "ready"));
       setName("");
       setDescription("");
       setDurationMinutes("");
