@@ -122,6 +122,27 @@ mise run gen        # TypeSpec → OpenAPI → SDK
 - `hk` устанавливает `pre-commit` (линтер и форматтер для изменённых файлов) и `pre-push` (`mise run check`). Установить хуки: `mise exec -- hk install`.
 - GitHub Actions запускает `mise run check` на каждый push и pull request — см. `.github/workflows/ci.yml`.
 
+## Релизы
+
+Релизы автоматизирует [release-please](https://github.com/googleapis/release-please) — см. `.github/workflows/release-please.yml`. Workflow запускается на push в `main` и:
+
+1. разбирает Conventional Commits после первого функционального среза (#8; коммит перед ним зафиксирован в `release-please-config.json` через `bootstrap-sha`);
+2. открывает или обновляет release PR с новой версией, `CHANGELOG.md` и `.release-please-manifest.json`;
+3. после merge release PR создаёт тег `vX.Y.Z` и GitHub Release.
+
+Деплоя и публикации пакетов в процессе нет. Первая версия — `0.1.0`; до появления функционального среза release PR не создаётся. Пока версия ниже `1.0.0`, ломающие изменения повышают минорную версию, а не мажорную.
+
+В changelog попадают коммиты Conventional Commits:
+
+- `feat:` — новый функционал, повышает минорную версию;
+- `fix:` — исправление, повышает патч-версию;
+- `perf:` и `revert:` — соответствующие разделы changelog;
+- `!` в типе (`feat!:`, `fix!:`) или футер `BREAKING CHANGE:` — ломающее изменение, повышает мажорную версию (до `1.0.0` — минорную).
+
+Служебные типы (`chore:`, `docs:`, `test:`, `ci:`, `refactor:`, `style:`, `build:`) в changelog не попадают, если не помечены как ломающие.
+
+Release PR создаётся от имени `GITHUB_TOKEN`, поэтому другие workflow на нём не запускаются. Чтобы release-please мог открывать PR и навешивать метки, в настройках репозитория должно быть включено **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**. Если нужно, чтобы на release PR запускались проверки, используйте отдельный Personal Access Token вместо `GITHUB_TOKEN`.
+
 ---
 
 <details>
