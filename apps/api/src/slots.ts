@@ -1,0 +1,187 @@
+import type { MeetingType, Slot } from "./generated/types.gen.js";
+import type { MeetingInterval } from "./meetings.js";
+
+const TIME_ZONE = "Europe/Minsk";
+const WINDOW_DAYS = 14;
+const WORK_START_MINUTES = 9 * 60;
+const WORK_END_MINUTES = 18 * 60;
+
+type DateParts = { year: number; month: number; day: number };
+
+function parseDate(date: string): DateParts | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  if (
+    utc.getUTCFullYear() !== year ||
+    utc.getUTCMonth() !== month - 1 ||
+    utc.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return { year, month, day };
+}
+
+function dateKey(parts: DateParts): string {
+  return `${String(parts.year).padStart(4, "0")}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
+}
+
+function addDays(parts: DateParts, days: number): DateParts {
+  const date = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + days));
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
+}
+
+function dayOfWeek(parts: DateParts): number {
+  return new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay();
+}
+
+function isWorkday(parts: DateParts): boolean {
+  const day = dayOfWeek(parts);
+  return day >= 1 && day <= 5;
+}
+
+function compareDate(a: DateParts, b: DateParts): number {
+  return dateKey(a).localeCompare(dateKey(b));
+}
+
+function zonedDateParts(now: Date): DateParts {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const parts = formatter.formatToParts(now);
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+  return { year: get("year"), month: get("month"), day: get("day") };
+}
+
+function minutesOfDayInZone(now: Date): number {
+  const formatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  const parts = formatter.formatToParts(now);
+  const hour = Number(parts.find((part) => part.type === "hour")?.value);
+  const minute = Number(parts.find((part) => part.type === "minute")?.value);
+  return hour * 60 + minute;
+}
+
+function formatMinutes(totalMinutes: number): string {
+  const hour = Math.floor(totalMinutes / 60);
+  const minute = totalMinutes % 60;
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
+function toMinskIso(date: string, totalMinutes: number): string {
+  return `${date}T${formatMinutes(totalMinutes)}:00+03:00`;
+}
+
+function parseIsoToEpochMs(value: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?([+-])(\d{2}):(\d{2})$/.exec(
+    value,
+  );
+  if (!match) return null;
+  const [, y, mo, d, h, mi, s = "0", sign, oh, om] = match;
+  const year = Number(y);
+  const month = Number(mo);
+  const day = Number(d);
+  const hour = Number(h);
+  const minute = Number(mi);
+  const second = Number(s);
+  const offsetMinutes = (sign === "-" ? -1 : 1) * (Number(oh) * 60 + Number(om));
+  if (Math.abs(offsetMinutes) > 14 * 60) return null;
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
+    return null;
+  }
+  const utc = Date.UTC(year, month - 1, day, hour, minute, second) - offsetMinutes * 60_000;
+  // Проверяем, что календарная дата существует (например, 2026-02-30 отвергается).
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return utc;
+}
+
+export function isValidDateString(date: string): boolean {
+  return parseDate(date) !== null;
+}
+
+export function isDateInBookingWindow(date: string, now: Date): boolean {
+  const target = parseDate(date);
+  if (!target) return false;
+  const today = zonedDateParts(now);
+  const last = addDays(today, WINDOW_DAYS - 1);
+  return compareDate(target, today) >= 0 && compareDate(target, last) <= 0;
+}
+
+export function listBookingDates(now: Date): string[] {
+  const today = zonedDateParts(now);
+  return Array.from({ length: WINDOW_DAYS }, (_, index) => dateKey(addDays(today, index)));
+}
+
+export function listFreeSlots(options: {
+  meetingType: Pick<MeetingType, "durationMinutes">;
+  date: string;
+  now: Date;
+  meetings: MeetingInterval[];
+}): Slot[] {
+  const { meetingType, date, now, meetings } = options;
+  const target = parseDate(date);
+  if (!target) return [];
+  if (!isDateInBookingWindow(date, now)) return [];
+  if (!isWorkday(target)) return [];
+
+  const duration = meetingType.durationMinutes;
+  if (!Number.isInteger(duration) || duration < 1 || duration > 540) return [];
+
+  const today = zonedDateParts(now);
+  const isToday = compareDate(target, today) === 0;
+  const nowMinutes = minutesOfDayInZone(now);
+
+  const busy = meetings
+    .map((meeting) => {
+      const start = parseIsoToEpochMs(meeting.startAt);
+      const end = parseIsoToEpochMs(meeting.endAt);
+      if (start === null || end === null) return null;
+      return { start, end };
+    })
+    .filter((value): value is { start: number; end: number } => value !== null);
+
+  const slots: Slot[] = [];
+  for (
+    let startMinutes = WORK_START_MINUTES;
+    startMinutes + duration <= WORK_END_MINUTES;
+    startMinutes += duration
+  ) {
+    if (isToday && startMinutes <= nowMinutes) {
+      continue;
+    }
+
+    const startAt = toMinskIso(date, startMinutes);
+    const endAt = toMinskIso(date, startMinutes + duration);
+    const startMs = parseIsoToEpochMs(startAt);
+    const endMs = parseIsoToEpochMs(endAt);
+    if (startMs === null || endMs === null) continue;
+
+    const overlaps = busy.some((interval) => startMs < interval.end && endMs > interval.start);
+    if (overlaps) continue;
+
+    slots.push({ startAt, endAt });
+  }
+
+  return slots;
+}
+
+export function isDateString(value: unknown): value is string {
+  return typeof value === "string" && isValidDateString(value);
+}

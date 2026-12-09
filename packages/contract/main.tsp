@@ -38,6 +38,28 @@ op createMeetingType(@body body: CreateMeetingTypeRequest): {
   @body error: ApiError;
 };
 
+@doc("Свободные слоты типа встречи на выбранную дату.")
+@route("/meeting-types/{id}/slots")
+@get
+@operationId("listMeetingTypeSlots")
+op listMeetingTypeSlots(
+  @doc("Идентификатор типа встречи.")
+  @path
+  id: string,
+
+  @doc("Дата в часовом поясе Europe/Minsk в формате YYYY-MM-DD.")
+  @query
+  date: string,
+): Slot[] | {
+  @doc("Неверная дата или дата вне окна записи.")
+  @statusCode statusCode: 400;
+  @body error: ApiError;
+} | {
+  @doc("Тип встречи не найден.")
+  @statusCode statusCode: 404;
+  @body error: ApiError;
+};
+
 @doc("Ответ проверки работоспособности сервиса.")
 model HealthResponse {
   @doc("Статус сервиса.")
@@ -84,6 +106,15 @@ model CreateMeetingTypeRequest {
   @minValue(1)
   @maxValue(540)
   durationMinutes: int32;
+}
+
+@doc("Свободный слот для записи.")
+model Slot {
+  @doc("Начало слота в ISO 8601 со смещением.")
+  startAt: string;
+
+  @doc("Конец слота в ISO 8601 со смещением.")
+  endAt: string;
 }
 
 @doc("Единый формат ошибки API.")
