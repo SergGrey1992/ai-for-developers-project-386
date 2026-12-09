@@ -5,6 +5,7 @@ const TIME_ZONE = "Europe/Minsk";
 const WINDOW_DAYS = 14;
 const WORK_START_MINUTES = 9 * 60;
 const WORK_END_MINUTES = 18 * 60;
+const MINSK_OFFSET_MINUTES = 3 * 60;
 
 type DateParts = { year: number; month: number; day: number };
 
@@ -82,12 +83,11 @@ function toMinskIso(date: string, totalMinutes: number): string {
   return `${date}T${formatMinutes(totalMinutes)}:00+03:00`;
 }
 
-function parseIsoToEpochMs(value: string): number | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?([+-])(\d{2}):(\d{2})$/.exec(
-    value,
-  );
+export function parseIsoToEpochMs(value: string): number | null {
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:Z|([+-])(\d{2}):(\d{2}))$/.exec(value);
   if (!match) return null;
-  const [, y, mo, d, h, mi, s = "0", sign, oh, om] = match;
+  const [, y, mo, d, h, mi, s = "0", sign = "+", oh = "0", om = "0"] = match;
   const year = Number(y);
   const month = Number(mo);
   const day = Number(d);
@@ -184,4 +184,72 @@ export function listFreeSlots(options: {
 
 export function isDateString(value: unknown): value is string {
   return typeof value === "string" && isValidDateString(value);
+}
+
+export type BookableStart =
+  | { ok: true; date: string; startAt: string; endAt: string }
+  | { ok: false; message: string };
+
+export function resolveBookableStart(options: {
+  meetingType: Pick<MeetingType, "durationMinutes">;
+  startAt: string;
+  now: Date;
+}): BookableStart {
+  const { meetingType, startAt, now } = options;
+  const epoch = parseIsoToEpochMs(startAt);
+  if (epoch === null) {
+    return { ok: false, message: "Укажите время начала в формате ISO 8601 со смещением." };
+  }
+
+  if (epoch <= now.getTime()) {
+    return { ok: false, message: "Время начала должно быть позже текущего момента." };
+  }
+
+  const local = new Date(epoch + MINSK_OFFSET_MINUTES * 60_000);
+  const date = dateKey({
+    year: local.getUTCFullYear(),
+    month: local.getUTCMonth() + 1,
+    day: local.getUTCDate(),
+  });
+  if (!isDateInBookingWindow(date, now)) {
+    return { ok: false, message: "Дата должна быть в пределах 14 календарных дней." };
+  }
+  if (!isWorkday(parseDate(date)!)) {
+    return { ok: false, message: "В выходные запись недоступна." };
+  }
+
+  const startMinutes = local.getUTCHours() * 60 + local.getUTCMinutes();
+  const duration = meetingType.durationMinutes;
+  const onGrid =
+    local.getUTCSeconds() === 0 &&
+    local.getUTCMilliseconds() === 0 &&
+    startMinutes >= WORK_START_MINUTES &&
+    (startMinutes - WORK_START_MINUTES) % duration === 0;
+  if (!onGrid) {
+    return { ok: false, message: "Время начала не совпадает с сеткой слотов." };
+  }
+  if (startMinutes + duration > WORK_END_MINUTES) {
+    return { ok: false, message: "Встреча должна закончиться не позже 18:00." };
+  }
+
+  return {
+    ok: true,
+    date,
+    startAt: toMinskIso(date, startMinutes),
+    endAt: toMinskIso(date, startMinutes + duration),
+  };
+}
+
+export function overlapsAny(
+  interval: { startAt: string; endAt: string },
+  meetings: { startAt: string; endAt: string }[],
+): boolean {
+  const start = parseIsoToEpochMs(interval.startAt);
+  const end = parseIsoToEpochMs(interval.endAt);
+  if (start === null || end === null) return false;
+  return meetings.some((meeting) => {
+    const otherStart = parseIsoToEpochMs(meeting.startAt);
+    const otherEnd = parseIsoToEpochMs(meeting.endAt);
+    return otherStart !== null && otherEnd !== null && start < otherEnd && end > otherStart;
+  });
 }

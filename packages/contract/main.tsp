@@ -60,6 +60,27 @@ op listMeetingTypeSlots(
   @body error: ApiError;
 };
 
+@doc("""
+  Создать встречу (запись гостя). Сервер заново проверяет все правила времени;
+  пересечения с любыми встречами запрещены, касание границами разрешено.
+  """)
+@route("/meetings")
+@post
+@operationId("createMeeting")
+op createMeeting(@body body: CreateMeetingRequest): {
+  @doc("Созданная встреча.")
+  @statusCode statusCode: 201;
+  @body result: Meeting;
+} | {
+  @doc("Невалидные данные, неизвестный тип, прошлое, выходной или старт вне сетки.")
+  @statusCode statusCode: 400;
+  @body error: ApiError;
+} | {
+  @doc("Слот занят: интервал пересекается с другой встречей.")
+  @statusCode statusCode: 409;
+  @body error: ApiError;
+};
+
 @doc("Ответ проверки работоспособности сервиса.")
 model HealthResponse {
   @doc("Статус сервиса.")
@@ -115,6 +136,52 @@ model Slot {
 
   @doc("Конец слота в ISO 8601 со смещением.")
   endAt: string;
+}
+
+@doc("Данные для записи гостя на слот.")
+model CreateMeetingRequest {
+  @doc("Идентификатор типа встречи (UUID).")
+  meetingTypeId: string;
+
+  @doc("Начало встречи в ISO 8601 со смещением; сервер приводит к Europe/Minsk.")
+  startAt: string;
+
+  @doc("Имя гостя.")
+  @minLength(1)
+  @maxLength(100)
+  guestName: string;
+
+  @doc("Контакт гостя: телефон, email или ник в мессенджере.")
+  @minLength(1)
+  @maxLength(200)
+  guestContact: string;
+}
+
+@doc("Встреча, созданная гостем.")
+model Meeting {
+  @doc("Идентификатор в формате UUID.")
+  id: string;
+
+  @doc("Идентификатор типа встречи.")
+  meetingTypeId: string;
+
+  @doc("Название типа встречи на момент записи.")
+  meetingTypeName: string;
+
+  @doc("Начало встречи в ISO 8601 со смещением +03:00.")
+  startAt: string;
+
+  @doc("Конец встречи в ISO 8601 со смещением +03:00.")
+  endAt: string;
+
+  @doc("Длительность встречи в минутах.")
+  durationMinutes: int32;
+
+  @doc("Имя гостя.")
+  guestName: string;
+
+  @doc("Контакт гостя.")
+  guestContact: string;
 }
 
 @doc("Единый формат ошибки API.")

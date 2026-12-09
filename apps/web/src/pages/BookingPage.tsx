@@ -1,7 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
-import { fetchMeetingTypes, fetchSlots, type MeetingType, type Slot } from "../api/booking";
+import {
+  bookMeeting,
+  fetchMeetingTypes,
+  fetchSlots,
+  type ApiError,
+  type Meeting,
+  type MeetingType,
+  type Slot,
+} from "../api/booking";
 
 type LoadState = "loading" | "ready" | "error";
 
@@ -59,6 +67,37 @@ function defaultDate(dates: string[]): string {
   return dates.find((date) => !isWeekend(date)) ?? today ?? "";
 }
 
+type GuestFormErrors = { guestName?: string; guestContact?: string };
+
+function validateGuest(guestName: string, guestContact: string): GuestFormErrors {
+  const errors: GuestFormErrors = {};
+  if (guestName.length === 0) {
+    errors.guestName = "Укажите имя.";
+  } else if (guestName.length > 100) {
+    errors.guestName = "Имя не должно быть длиннее 100 символов.";
+  }
+  if (guestContact.length === 0) {
+    errors.guestContact = "Укажите, как с вами связаться.";
+  } else if (guestContact.length > 200) {
+    errors.guestContact = "Контакт не должен быть длиннее 200 символов.";
+  }
+  return errors;
+}
+
+function asApiError(error: unknown): ApiError | null {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error.code === "validation_error" ||
+      error.code === "not_found" ||
+      error.code === "slot_conflict")
+  ) {
+    return error as ApiError;
+  }
+  return null;
+}
+
 type BookingPageProps = {
   now?: () => Date;
 };
@@ -75,6 +114,14 @@ export function BookingPage({ now }: BookingPageProps) {
   const [slotsState, setSlotsState] = useState<LoadState>("loading");
   const [slots, setSlots] = useState<Slot[]>([]);
   const [selectedSlotStart, setSelectedSlotStart] = useState<string | null>(null);
+
+  const [guestName, setGuestName] = useState("");
+  const [guestContact, setGuestContact] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const [submitMessage, setSubmitMessage] = useState<string | null>(null);
+  const [guestErrors, setGuestErrors] = useState<GuestFormErrors>({});
+  const [meeting, setMeeting] = useState<Meeting | null>(null);
 
   const selectedType = useMemo(
     () => types.find((type) => type.id === selectedTypeId) ?? null,
@@ -120,15 +167,125 @@ export function BookingPage({ now }: BookingPageProps) {
   function handleTypeSelect(typeId: string) {
     setSelectedTypeId(typeId);
     setSelectedSlotStart(null);
+    setSubmitMessage(null);
+    setGuestErrors({});
   }
 
   function handleDateSelect(date: string) {
     if (isWeekend(date)) return;
     setSelectedDate(date);
     setSelectedSlotStart(null);
+    setSubmitMessage(null);
+    setGuestErrors({});
+  }
+
+  function handleSlotSelect(startAt: string) {
+    setSelectedSlotStart(startAt);
+    setSubmitMessage(null);
+    setGuestErrors({});
+  }
+
+  function handleBookAgain() {
+    setMeeting(null);
+    setSelectedTypeId(null);
+    setSelectedSlotStart(null);
+    setSelectedDate(defaultDate(dates));
+    setGuestName("");
+    setGuestContact("");
+    setSubmitMessage(null);
+    setGuestErrors({});
+    void loadTypes();
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (submittingRef.current || !selectedType || !selectedSlot) return;
+
+    const trimmedName = guestName.trim();
+    const trimmedContact = guestContact.trim();
+    const errors = validateGuest(trimmedName, trimmedContact);
+    setGuestErrors(errors);
+    setSubmitMessage(null);
+    if (Object.keys(errors).length > 0) return;
+
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const created = await bookMeeting({
+        meetingTypeId: selectedType.id,
+        startAt: selectedSlot.startAt,
+        guestName: trimmedName,
+        guestContact: trimmedContact,
+      });
+      setMeeting(created);
+    } catch (error) {
+      const apiError = asApiError(error);
+      if (apiError?.code === "slot_conflict") {
+        setSelectedSlotStart(null);
+        setSubmitMessage("Это время уже заняли. Выберите другое.");
+        void loadSlots(selectedType.id, selectedDate);
+      } else if (apiError?.code === "validation_error") {
+        const next: GuestFormErrors = {};
+        for (const item of apiError.fieldErrors ?? []) {
+          if (item.field === "guestName" || item.field === "guestContact") {
+            next[item.field] = item.message;
+          }
+        }
+        setGuestErrors(next);
+        setSubmitMessage(apiError.message);
+      } else {
+        setSubmitMessage("Не удалось записаться. Проверьте соединение и повторите.");
+      }
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   }
 
   const selectedSlot = slots.find((slot) => slot.startAt === selectedSlotStart) ?? null;
+
+  if (meeting) {
+    return (
+      <main className="booking-page">
+        <header className="booking-header">
+          <Link className="logo" to="/">
+            Календарь звонков
+          </Link>
+          <h1>Запись на звонок</h1>
+        </header>
+
+        <section
+          className="booking-section booking-success"
+          aria-labelledby="booking-success-heading"
+        >
+          <h2 id="booking-success-heading">Вы записаны</h2>
+          <dl className="success-details">
+            <dt>Тип встречи</dt>
+            <dd>{meeting.meetingTypeName}</dd>
+            <dt>Время</dt>
+            <dd>
+              {formatFullDate(meeting.startAt.slice(0, 10))}, {timeFromIso(meeting.startAt)}–
+              {timeFromIso(meeting.endAt)} ({TIME_ZONE})
+            </dd>
+            <dt>Длительность</dt>
+            <dd>{meeting.durationMinutes} мин</dd>
+            <dt>Имя</dt>
+            <dd>{meeting.guestName}</dd>
+            <dt>Контакт</dt>
+            <dd>{meeting.guestContact}</dd>
+          </dl>
+          <div className="form-actions success-actions">
+            <button className="button" type="button" onClick={handleBookAgain}>
+              Записаться ещё
+            </button>
+            <Link className="button button-secondary" to="/">
+              На главную
+            </Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="booking-page">
@@ -244,7 +401,7 @@ export function BookingPage({ now }: BookingPageProps) {
                     type="button"
                     className={`slot-button${slot.startAt === selectedSlotStart ? " slot-button-selected" : ""}`}
                     aria-pressed={slot.startAt === selectedSlotStart}
-                    onClick={() => setSelectedSlotStart(slot.startAt)}
+                    onClick={() => handleSlotSelect(slot.startAt)}
                   >
                     {timeFromIso(slot.startAt)}
                   </button>
@@ -257,6 +414,65 @@ export function BookingPage({ now }: BookingPageProps) {
                 {timeFromIso(selectedSlot.startAt)}–{timeFromIso(selectedSlot.endAt)},{" "}
                 {selectedType.durationMinutes} мин
               </p>
+            )}
+
+            {submitMessage && (
+              <p className="form-error" role="alert">
+                {submitMessage}
+              </p>
+            )}
+
+            {selectedSlot && selectedType && (
+              <form
+                className="owner-form guest-form"
+                onSubmit={(event) => void handleSubmit(event)}
+                noValidate
+              >
+                <div className="field">
+                  <label htmlFor="guest-name">Имя</label>
+                  <input
+                    id="guest-name"
+                    type="text"
+                    value={guestName}
+                    onChange={(event) => setGuestName(event.target.value)}
+                    aria-invalid={guestErrors.guestName ? "true" : "false"}
+                    aria-describedby={guestErrors.guestName ? "guest-name-error" : undefined}
+                  />
+                  {guestErrors.guestName && (
+                    <p className="field-error" id="guest-name-error">
+                      {guestErrors.guestName}
+                    </p>
+                  )}
+                </div>
+                <div className="field">
+                  <label htmlFor="guest-contact">Контакт</label>
+                  <input
+                    id="guest-contact"
+                    type="text"
+                    value={guestContact}
+                    onChange={(event) => setGuestContact(event.target.value)}
+                    aria-invalid={guestErrors.guestContact ? "true" : "false"}
+                    aria-describedby={
+                      guestErrors.guestContact
+                        ? "guest-contact-error guest-contact-hint"
+                        : "guest-contact-hint"
+                    }
+                  />
+                  <p className="field-hint" id="guest-contact-hint">
+                    Как с вами связаться
+                  </p>
+                  {guestErrors.guestContact && (
+                    <p className="field-error" id="guest-contact-error">
+                      {guestErrors.guestContact}
+                    </p>
+                  )}
+                </div>
+                <div className="form-actions">
+                  <button className="button" type="submit" disabled={submitting}>
+                    {submitting ? "Записываем…" : "Записаться"}
+                  </button>
+                </div>
+              </form>
             )}
           </section>
         </>
