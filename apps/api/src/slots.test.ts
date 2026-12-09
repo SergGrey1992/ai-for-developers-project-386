@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { listFreeSlots } from "./slots.js";
-import type { MeetingInterval } from "./meetings.js";
+import { listFreeSlots, type MeetingInterval } from "./slots.js";
 
 const meetingType = {
   id: "11111111-1111-4111-8111-111111111111",

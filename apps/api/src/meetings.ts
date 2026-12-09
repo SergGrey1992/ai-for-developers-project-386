@@ -1,10 +1,5 @@
 import type { Meeting } from "./generated/types.gen.js";
 
-export type MeetingInterval = {
-  startAt: string;
-  endAt: string;
-};
-
 export type MeetingsStore = {
   list: () => Meeting[];
   add: (meeting: Meeting) => void;
