@@ -4,8 +4,8 @@ pnpm = "12.26.0"
 hk = "2.15.0"
 
 [tasks.install]
-description = "Установить зависимости из pnpm-lock.yaml"
-run = "pnpm install --frozen-lockfile"
+description = "Установить зависимости из pnpm-lock.yaml и Chromium для Playwright"
+run = "pnpm install --frozen-lockfile && pnpm run install:browser"
 
 [tasks.gen]
 description = "Сгенерировать OpenAPI и TypeScript SDK"
@@ -31,14 +31,10 @@ run = "pnpm run typecheck"
 description = "Запустить тесты"
 run = "pnpm run test"
 
-[tasks."install:browser"]
-description = "Установить Chromium для Playwright"
-run = "pnpm --filter @call-calendar/e2e run install:browser"
-
 [tasks."test:e2e"]
 description = "Браузерный сценарий Playwright на настоящих API и web"
 run = "pnpm run gen && pnpm --filter @call-calendar/e2e run test:e2e"
 
 [tasks.check]
-description = "Генерация кода, линтер, форматирование, типы и тесты"
+description = "Генерация кода, линтер, форматирование, типы, тесты и браузерный сценарий"
 run = "pnpm run check"
