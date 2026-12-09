@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 import openapiGlue from "@platformatic/fastify-openapi-glue";
@@ -7,11 +8,25 @@ import { registerApiErrorHandler } from "./errors.js";
 import type { RouteHandlers } from "./generated/fastify.gen.js";
 import { createMeetingsStore } from "./meetings.js";
 import { createMeetingTypesStore } from "./meetingTypes.js";
-import { isDateInBookingWindow, isDateString, listFreeSlots } from "./slots.js";
+import {
+  isDateInBookingWindow,
+  isDateString,
+  listFreeSlots,
+  overlapsAny,
+  resolveBookableStart,
+} from "./slots.js";
 
 const specification = fileURLToPath(
   new URL("../../../packages/contract/openapi/openapi.yaml", import.meta.url),
 );
+
+function validationError(field: string, message: string) {
+  return {
+    code: "validation_error" as const,
+    message: "Проверьте правильность заполнения полей.",
+    fieldErrors: [{ field, message }],
+  };
+}
 
 export type BuildAppOptions = {
   logger?: boolean;
@@ -81,6 +96,43 @@ export function buildApp(options: BuildAppOptions = {}) {
           meetings: meetings.list(),
         }),
       );
+    },
+    createMeeting(request, reply) {
+      const { meetingTypeId, startAt, guestName, guestContact } = request.body;
+
+      const meetingType = meetingTypes.getById(meetingTypeId);
+      if (!meetingType) {
+        reply
+          .code(400)
+          .send(validationError("meetingTypeId", "Тип встречи не найден. Выберите другой тип."));
+        return;
+      }
+
+      // Проверка и вставка выполняются синхронно, без await между ними:
+      // в одном процессе это делает запись атомарной.
+      const resolved = resolveBookableStart({ meetingType, startAt, now: now() });
+      if (!resolved.ok) {
+        reply.code(400).send(validationError("startAt", resolved.message));
+        return;
+      }
+
+      if (overlapsAny(resolved, meetings.list())) {
+        reply.code(409).send({ code: "slot_conflict", message: "Это время уже занято." });
+        return;
+      }
+
+      const meeting = {
+        id: randomUUID(),
+        meetingTypeId: meetingType.id,
+        meetingTypeName: meetingType.name,
+        startAt: resolved.startAt,
+        endAt: resolved.endAt,
+        durationMinutes: meetingType.durationMinutes,
+        guestName,
+        guestContact,
+      };
+      meetings.add(meeting);
+      reply.code(201).send(meeting);
     },
   };
 

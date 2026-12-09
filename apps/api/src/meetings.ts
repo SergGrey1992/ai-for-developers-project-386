@@ -1,17 +1,23 @@
+import type { Meeting } from "./generated/types.gen.js";
+
 export type MeetingInterval = {
   startAt: string;
   endAt: string;
 };
 
 export type MeetingsStore = {
-  list: () => MeetingInterval[];
+  list: () => Meeting[];
+  add: (meeting: Meeting) => void;
 };
 
 export function createMeetingsStore(): MeetingsStore {
-  const meetings: MeetingInterval[] = [];
+  const meetings: Meeting[] = [];
   return {
     list() {
       return [...meetings];
+    },
+    add(meeting) {
+      meetings.push(meeting);
     },
   };
 }
