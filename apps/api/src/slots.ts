@@ -1,11 +1,16 @@
 import type { MeetingType, Slot } from "./generated/types.gen.js";
-import type { MeetingInterval } from "./meetings.js";
 
 const TIME_ZONE = "Europe/Minsk";
 const WINDOW_DAYS = 14;
 const WORK_START_MINUTES = 9 * 60;
 const WORK_END_MINUTES = 18 * 60;
 const MINSK_OFFSET_MINUTES = 3 * 60;
+const WORK_END_LABEL = formatMinutes(WORK_END_MINUTES);
+
+export type MeetingInterval = {
+  startAt: string;
+  endAt: string;
+};
 
 type DateParts = { year: number; month: number; day: number };
 
@@ -212,7 +217,7 @@ export function resolveBookableStart(options: {
     day: local.getUTCDate(),
   });
   if (!isDateInBookingWindow(date, now)) {
-    return { ok: false, message: "Дата должна быть в пределах 14 календарных дней." };
+    return { ok: false, message: `Дата должна быть в пределах ${WINDOW_DAYS} календарных дней.` };
   }
   if (!isWorkday(parseDate(date)!)) {
     return { ok: false, message: "В выходные запись недоступна." };
@@ -229,7 +234,7 @@ export function resolveBookableStart(options: {
     return { ok: false, message: "Время начала не совпадает с сеткой слотов." };
   }
   if (startMinutes + duration > WORK_END_MINUTES) {
-    return { ok: false, message: "Встреча должна закончиться не позже 18:00." };
+    return { ok: false, message: `Встреча должна закончиться не позже ${WORK_END_LABEL}.` };
   }
 
   return {

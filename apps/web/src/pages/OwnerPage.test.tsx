@@ -142,6 +142,20 @@ describe("страница владельца", () => {
     expect(items[1]).toHaveTextContent("Звонок 30 минут");
   });
 
+  it("после создания типа не скрывает ошибку загрузки списка", async () => {
+    fetchMeetingTypesMock.mockRejectedValue(new Error("Сеть недоступна"));
+    addMeetingTypeMock.mockResolvedValue(meetingType);
+
+    renderOwnerPage();
+    await screen.findByText("Не удалось загрузить типы встреч.");
+
+    fillForm({ name: "Звонок", description: "Описание", durationMinutes: "30" });
+    fireEvent.click(screen.getByRole("button", { name: "Создать тип встречи" }));
+
+    expect(await screen.findByText("Тип встречи создан")).toBeInTheDocument();
+    expect(screen.getByText("Не удалось загрузить типы встреч.")).toBeInTheDocument();
+  });
+
   it("показывает ошибку создания и сохраняет введённые данные", async () => {
     fetchMeetingTypesMock.mockResolvedValue([]);
     addMeetingTypeMock.mockRejectedValue(new Error("Сервер недоступен"));

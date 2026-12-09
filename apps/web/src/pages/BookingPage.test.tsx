@@ -34,6 +34,10 @@ const slots: Slot[] = [
 
 const now = () => new Date("2026-12-04T10:00:00+03:00");
 
+async function selectType(name: RegExp | string = /Звонок 30 минут/) {
+  fireEvent.click(await screen.findByRole("button", { name }));
+}
+
 function renderBookingPage() {
   render(
     <MemoryRouter initialEntries={["/booking"]}>
@@ -49,13 +53,30 @@ beforeEach(() => {
 });
 
 describe("страница записи", () => {
-  it("показывает типы встреч, ленту дат и слоты для выбранного дня", async () => {
+  it("пока тип не выбран, не подсвечивает карточки и не показывает даты и слоты", async () => {
     fetchMeetingTypesMock.mockResolvedValue(meetingTypes);
     fetchSlotsMock.mockResolvedValue(slots);
 
     renderBookingPage();
 
     expect(await screen.findByText("Звонок 30 минут")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { pressed: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Дата" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Свободное время")).not.toBeInTheDocument();
+    expect(fetchSlotsMock).not.toHaveBeenCalled();
+  });
+
+  it("показывает типы встреч, ленту дат и слоты для выбранного дня", async () => {
+    fetchMeetingTypesMock.mockResolvedValue(meetingTypes);
+    fetchSlotsMock.mockResolvedValue(slots);
+
+    renderBookingPage();
+
+    await selectType();
+    expect(screen.getByRole("button", { name: /Звонок 30 минут/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(screen.getByText("30 мин")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Пт, 04\.12/i })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Сб, 05\.12/i })).toBeDisabled();
@@ -97,7 +118,7 @@ describe("страница записи", () => {
     fetchSlotsMock.mockResolvedValue([]);
 
     renderBookingPage();
-    await screen.findByText("Звонок 30 минут");
+    await selectType();
 
     expect(
       await screen.findByText("На этот день свободных слотов нет. Выберите другой день."),
@@ -109,7 +130,7 @@ describe("страница записи", () => {
     fetchSlotsMock.mockRejectedValueOnce(new Error("Сеть")).mockResolvedValueOnce(slots);
 
     renderBookingPage();
-    await screen.findByText("Звонок 30 минут");
+    await selectType();
 
     expect(await screen.findByText("Не удалось загрузить свободное время.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
@@ -123,6 +144,7 @@ describe("страница записи", () => {
     fetchSlotsMock.mockResolvedValue(slots);
 
     renderBookingPage();
+    await selectType();
     await screen.findByRole("button", { name: "10:00" });
 
     fireEvent.click(screen.getByRole("button", { name: "10:00" }));
@@ -135,6 +157,7 @@ describe("страница записи", () => {
     fetchSlotsMock.mockResolvedValue(slots);
 
     renderBookingPage();
+    await selectType();
     await screen.findByRole("button", { name: "10:00" });
     fireEvent.click(screen.getByRole("button", { name: "10:00" }));
     expect(screen.getByText("10:00–10:30, 30 мин")).toBeInTheDocument();
@@ -161,6 +184,7 @@ describe("страница записи", () => {
       fetchMeetingTypesMock.mockResolvedValue(meetingTypes);
       fetchSlotsMock.mockResolvedValue(slots);
       renderBookingPage();
+      await selectType();
       fireEvent.click(await screen.findByRole("button", { name: "10:00" }));
     }
 
@@ -173,6 +197,7 @@ describe("страница записи", () => {
       fetchMeetingTypesMock.mockResolvedValue(meetingTypes);
       fetchSlotsMock.mockResolvedValue(slots);
       renderBookingPage();
+      await selectType();
       await screen.findByRole("button", { name: "10:00" });
 
       expect(screen.queryByLabelText("Имя")).not.toBeInTheDocument();
@@ -222,11 +247,17 @@ describe("страница записи", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Записаться ещё" }));
 
-      expect(await screen.findByRole("button", { name: "10:00" })).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: /Звонок 30 минут/ })).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
+      expect(screen.queryByRole("button", { name: "10:00" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("radiogroup", { name: "Дата" })).not.toBeInTheDocument();
       expect(screen.queryByLabelText("Имя")).not.toBeInTheDocument();
       expect(fetchMeetingTypesMock).toHaveBeenCalledTimes(2);
 
-      fireEvent.click(screen.getByRole("button", { name: "10:00" }));
+      await selectType();
+      fireEvent.click(await screen.findByRole("button", { name: "10:00" }));
       expect(screen.getByLabelText("Имя")).toHaveValue("");
       expect(screen.getByLabelText("Контакт")).toHaveValue("");
     });
@@ -274,6 +305,25 @@ describe("страница записи", () => {
       expect(screen.getByLabelText("Имя")).toHaveValue("Анна");
       expect(screen.getByLabelText("Контакт")).toHaveValue("@anna");
       expect(screen.getByText("10:00–10:30, 30 мин")).toBeInTheDocument();
+    });
+
+    it("при 400 по времени или типу показывает читаемое сообщение у формы", async () => {
+      bookMeetingMock.mockRejectedValue({
+        code: "validation_error",
+        message: "Проверьте правильность заполнения полей.",
+        fieldErrors: [
+          { field: "startAt", message: "Время начала не совпадает с сеткой слотов." },
+          { field: "meetingTypeId", message: "Тип встречи не найден." },
+        ],
+      });
+      await openForm();
+      fill("Анна", "@anna");
+
+      fireEvent.click(screen.getByRole("button", { name: "Записаться" }));
+
+      expect(await screen.findByText("Время начала не совпадает с сеткой слотов.")).toBeVisible();
+      expect(screen.getByText("Тип встречи не найден.")).toBeVisible();
+      expect(screen.getByLabelText("Имя")).toHaveValue("Анна");
     });
 
     it("при сетевой ошибке даёт повторить отправку", async () => {

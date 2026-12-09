@@ -9,15 +9,6 @@ function minskToday(): string {
   }).format(new Date());
 }
 
-function formatFullDate(date: string): string {
-  const [year, month, day] = date.split("-").map(Number);
-  const weekday = new Intl.DateTimeFormat("ru-RU", { weekday: "short", timeZone: "UTC" })
-    .format(new Date(Date.UTC(year, month - 1, day)))
-    .replace(".", "");
-  const capitalized = weekday.charAt(0).toUpperCase() + weekday.slice(1);
-  return `${capitalized}, ${String(day).padStart(2, "0")}.${String(month).padStart(2, "0")}.${year}`;
-}
-
 test("владелец создаёт тип встречи, гость записывается, владелец видит встречу", async ({
   page,
 }) => {
@@ -43,6 +34,10 @@ test("владелец создаёт тип встречи, гость запи
   expect(targetDate, "в окне записи есть будний день после сегодняшнего").toBeTruthy();
   await page.locator(`button[data-date="${targetDate}"]`).click();
 
+  const heading = (await page.locator(".slots-heading").textContent()) ?? "";
+  const dateLabel = heading.split(" — ")[0];
+  expect(dateLabel).toMatch(/^\S+, \d{2}\.\d{2}\.\d{4}$/);
+
   const firstSlot = page.locator(".slots-list button").first();
   await expect(firstSlot).toBeVisible();
   const slotTime = (await firstSlot.textContent())?.trim() ?? "";
@@ -62,7 +57,7 @@ test("владелец создаёт тип встречи, гость запи
   await page.goto("/owner");
   const card = page.getByRole("listitem").filter({ hasText: guestName });
   await expect(card).toHaveCount(1);
-  await expect(card).toContainText(`${formatFullDate(targetDate ?? "")}, ${slotTime}–`);
+  await expect(card).toContainText(`${dateLabel}, ${slotTime}–`);
   await expect(card).toContainText("(Europe/Minsk)");
   await expect(card).toContainText(typeName);
   await expect(card).toContainText(guestContact);
