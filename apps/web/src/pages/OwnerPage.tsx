@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
-import { addMeetingType, fetchMeetingTypes, type MeetingType } from "../api/meetingTypes";
+import {
+  addMeetingType,
+  fetchMeetingTypes,
+  fetchUpcomingMeetings,
+  type Meeting,
+  type MeetingType,
+} from "../api/meetingTypes";
+import { formatMeetingRange } from "../format";
 import { apiErrorMessage } from "../api/apiErrorMessage";
 
 type LoadState = "loading" | "ready" | "error";
@@ -43,6 +50,8 @@ function validateForm(values: {
 export function OwnerPage() {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([]);
+  const [meetingsState, setMeetingsState] = useState<LoadState>("loading");
+  const [meetings, setMeetings] = useState<Meeting[]>([]);
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -62,9 +71,20 @@ export function OwnerPage() {
     }
   }, []);
 
+  const loadMeetings = useCallback(async () => {
+    setMeetingsState("loading");
+    try {
+      setMeetings(await fetchUpcomingMeetings());
+      setMeetingsState("ready");
+    } catch {
+      setMeetingsState("error");
+    }
+  }, []);
+
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadMeetings();
+  }, [load, loadMeetings]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -111,7 +131,19 @@ export function OwnerPage() {
       </header>
 
       <main className="owner">
-        <h1>Календарь владельца</h1>
+        <div className="owner-title">
+          <h1>Календарь владельца</h1>
+          <button
+            className="button button-secondary"
+            type="button"
+            onClick={() => {
+              void load();
+              void loadMeetings();
+            }}
+          >
+            Обновить
+          </button>
+        </div>
 
         <section className="owner-section" aria-labelledby="new-meeting-type-heading">
           <h2 id="new-meeting-type-heading">Новый тип встречи</h2>
@@ -221,6 +253,44 @@ export function OwnerPage() {
                   <h3>{meetingType.name}</h3>
                   <p>{meetingType.description}</p>
                   <p className="meeting-type-duration">{meetingType.durationMinutes} мин</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="owner-section" aria-labelledby="upcoming-meetings-heading">
+          <h2 id="upcoming-meetings-heading">Предстоящие встречи</h2>
+
+          {meetingsState === "loading" && <p>Загружаем предстоящие встречи…</p>}
+
+          {meetingsState === "error" && (
+            <div className="list-error">
+              <p role="alert">Не удалось загрузить предстоящие встречи.</p>
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={() => void loadMeetings()}
+              >
+                Повторить
+              </button>
+            </div>
+          )}
+
+          {meetingsState === "ready" && meetings.length === 0 && (
+            <p>Предстоящих встреч пока нет.</p>
+          )}
+
+          {meetingsState === "ready" && meetings.length > 0 && (
+            <ul className="meeting-type-list">
+              {meetings.map((meeting) => (
+                <li className="meeting-type-card" key={meeting.id}>
+                  <h3>{formatMeetingRange(meeting.startAt, meeting.endAt)}</h3>
+                  <p>{meeting.meetingTypeName}</p>
+                  <p className="meeting-type-duration">{meeting.durationMinutes} мин</p>
+                  <p>
+                    {meeting.guestName}, {meeting.guestContact}
+                  </p>
                 </li>
               ))}
             </ul>
