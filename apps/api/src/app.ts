@@ -97,6 +97,15 @@ export function buildApp(options: BuildAppOptions = {}) {
         }),
       );
     },
+    listMeetings(_request, reply) {
+      const nowMs = now().getTime();
+      reply.code(200).send(
+        meetings
+          .list()
+          .filter((meeting) => Date.parse(meeting.startAt) > nowMs)
+          .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt)),
+      );
+    },
     createMeeting(request, reply) {
       const { meetingTypeId, startAt, guestName, guestContact } = request.body;
 

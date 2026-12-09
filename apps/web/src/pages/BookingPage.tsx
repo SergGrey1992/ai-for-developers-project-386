@@ -10,10 +10,9 @@ import {
   type MeetingType,
   type Slot,
 } from "../api/booking";
+import { formatFullDate, timeFromIso, TIME_ZONE } from "../format";
 
 type LoadState = "loading" | "ready" | "error";
-
-const TIME_ZONE = "Europe/Minsk";
 
 function formatDateLabel(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
@@ -25,25 +24,10 @@ function formatDateLabel(date: string): string {
   return `${capitalized}, ${String(day).padStart(2, "0")}.${String(month).padStart(2, "0")}`;
 }
 
-function formatFullDate(date: string): string {
-  const [year, month, day] = date.split("-").map(Number);
-  const utc = new Date(Date.UTC(year, month - 1, day));
-  const weekday = new Intl.DateTimeFormat("ru-RU", { weekday: "short", timeZone: "UTC" })
-    .format(utc)
-    .replace(".", "");
-  const capitalized = weekday.charAt(0).toUpperCase() + weekday.slice(1);
-  return `${capitalized}, ${String(day).padStart(2, "0")}.${String(month).padStart(2, "0")}.${year}`;
-}
-
 function isWeekend(date: string): boolean {
   const [year, month, day] = date.split("-").map(Number);
   const dayOfWeek = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
   return dayOfWeek === 0 || dayOfWeek === 6;
-}
-
-function timeFromIso(value: string): string {
-  const match = /T(\d{2}:\d{2})/.exec(value);
-  return match?.[1] ?? value;
 }
 
 function buildDates(now: Date): string[] {
