@@ -11,3 +11,7 @@ coverage/
 packages/contract/openapi/
 packages/sdk/src/generated/
 apps/api/src/generated/
+
+# Артефакты Playwright
+test-results/
+playwright-report/

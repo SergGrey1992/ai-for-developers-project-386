@@ -1,8 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
+import { fetchMeetingTypes, fetchSlots } from "./api/booking";
 import { App } from "./App";
+
+vi.mock("./api/booking");
+
+const fetchMeetingTypesMock = vi.mocked(fetchMeetingTypes);
+const fetchSlotsMock = vi.mocked(fetchSlots);
 
 function renderAt(path: string) {
   render(
@@ -11,6 +17,12 @@ function renderAt(path: string) {
     </MemoryRouter>,
   );
 }
+
+beforeEach(() => {
+  fetchMeetingTypesMock.mockReset();
+  fetchSlotsMock.mockReset();
+  fetchMeetingTypesMock.mockResolvedValue([]);
+});
 
 it("главная рассказывает о сервисе и ведёт на запись", () => {
   renderAt("/");
@@ -31,28 +43,21 @@ it("главная рассказывает о сервисе и ведёт на
   for (const link of bookLinks) {
     expect(link).toHaveAttribute("href", "/booking");
   }
-  expect(screen.getByRole("button", { name: "Админка" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Админка" })).toHaveAttribute("href", "/owner");
 });
 
-it("по кнопке «Записаться» открывается страница записи", () => {
+it("по кнопке «Записаться» открывается страница записи", async () => {
   renderAt("/");
 
   fireEvent.click(screen.getAllByRole("link", { name: "Записаться" })[0]!);
 
   expect(screen.getByRole("heading", { level: 1, name: "Запись на звонок" })).toBeInTheDocument();
-  expect(
-    screen.getByText("Скоро здесь появится выбор типа встречи и времени."),
-  ).toBeInTheDocument();
+  expect(await screen.findByText("Типов встреч пока нет. Загляните позже.")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "На главную" })).toHaveAttribute("href", "/");
 });
 
-it("кнопка «Админка» пишет в консоль", () => {
-  const log = vi.spyOn(console, "log").mockImplementation(() => {});
-
+it("кнопка «Админка» ведёт на страницу владельца", () => {
   renderAt("/");
-  fireEvent.click(screen.getByRole("button", { name: "Админка" }));
 
-  expect(log).toHaveBeenCalledTimes(1);
-
-  log.mockRestore();
+  expect(screen.getByRole("link", { name: "Админка" })).toHaveAttribute("href", "/owner");
 });

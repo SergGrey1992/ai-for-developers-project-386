@@ -30,13 +30,9 @@ export function LandingPage() {
         <span className="logo">Календарь звонков</span>
         <nav className="header-actions" aria-label="Основная навигация">
           <BookCallLink />
-          <button
-            className="button button-secondary"
-            type="button"
-            onClick={() => console.log("Админка: раздел ещё не реализован")}
-          >
+          <Link className="button button-secondary" to="/owner">
             Админка
-          </button>
+          </Link>
         </nav>
       </header>
 
