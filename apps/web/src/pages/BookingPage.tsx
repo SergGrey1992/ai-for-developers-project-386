@@ -10,25 +10,16 @@ import {
   type MeetingType,
   type Slot,
 } from "../api/booking";
-import { formatFullDate, timeFromIso, TIME_ZONE } from "../format";
+import {
+  formatFullDate,
+  formatShortDate,
+  isWeekend,
+  parseDate,
+  timeFromIso,
+  TIME_ZONE,
+} from "../format";
 
 type LoadState = "loading" | "ready" | "error";
-
-function formatDateLabel(date: string): string {
-  const [year, month, day] = date.split("-").map(Number);
-  const utc = new Date(Date.UTC(year, month - 1, day));
-  const weekday = new Intl.DateTimeFormat("ru-RU", { weekday: "short", timeZone: "UTC" })
-    .format(utc)
-    .replace(".", "");
-  const capitalized = weekday.charAt(0).toUpperCase() + weekday.slice(1);
-  return `${capitalized}, ${String(day).padStart(2, "0")}.${String(month).padStart(2, "0")}`;
-}
-
-function isWeekend(date: string): boolean {
-  const [year, month, day] = date.split("-").map(Number);
-  const dayOfWeek = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-  return dayOfWeek === 0 || dayOfWeek === 6;
-}
 
 function buildDates(now: Date): string[] {
   const formatter = new Intl.DateTimeFormat("en-CA", {
@@ -38,20 +29,20 @@ function buildDates(now: Date): string[] {
     day: "2-digit",
   });
   const today = formatter.format(now);
-  const [year, month, day] = today.split("-").map(Number);
+  const { year, month, day } = parseDate(today);
   return Array.from({ length: 14 }, (_, index) => {
     const date = new Date(Date.UTC(year, month - 1, day + index));
     return date.toISOString().slice(0, 10);
   });
 }
 
-function defaultDate(dates: string[]): string {
+function firstWorkingDate(dates: string[]): string {
   const today = dates[0];
   if (today && !isWeekend(today)) return today;
   return dates.find((date) => !isWeekend(date)) ?? today ?? "";
 }
 
-type GuestFormErrors = { guestName?: string; guestContact?: string };
+type GuestFormErrors = { guestName?: string; guestContact?: string; booking?: string[] };
 
 function validateGuest(guestName: string, guestContact: string): GuestFormErrors {
   const errors: GuestFormErrors = {};
@@ -93,7 +84,7 @@ export function BookingPage({ now }: BookingPageProps) {
   const [types, setTypes] = useState<MeetingType[]>([]);
   const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>(() =>
-    defaultDate(buildDates(initialNow)),
+    firstWorkingDate(buildDates(initialNow)),
   );
   const [slotsState, setSlotsState] = useState<LoadState>("loading");
   const [slots, setSlots] = useState<Slot[]>([]);
@@ -118,10 +109,7 @@ export function BookingPage({ now }: BookingPageProps) {
       const data = await fetchMeetingTypes();
       setTypes(data);
       setTypesState("ready");
-      setSelectedTypeId((current) => {
-        if (current && data.some((type) => type.id === current)) return current;
-        return data[0]?.id ?? null;
-      });
+      setSelectedTypeId((current) => (data.some((type) => type.id === current) ? current : null));
     } catch {
       setTypesState("error");
     }
@@ -173,7 +161,7 @@ export function BookingPage({ now }: BookingPageProps) {
     setMeeting(null);
     setSelectedTypeId(null);
     setSelectedSlotStart(null);
-    setSelectedDate(defaultDate(dates));
+    setSelectedDate(firstWorkingDate(dates));
     setGuestName("");
     setGuestContact("");
     setSubmitMessage(null);
@@ -213,6 +201,8 @@ export function BookingPage({ now }: BookingPageProps) {
         for (const item of apiError.fieldErrors ?? []) {
           if (item.field === "guestName" || item.field === "guestContact") {
             next[item.field] = item.message;
+          } else if (item.field === "startAt" || item.field === "meetingTypeId") {
+            next.booking = [...(next.booking ?? []), item.message];
           }
         }
         setGuestErrors(next);
@@ -345,7 +335,7 @@ export function BookingPage({ now }: BookingPageProps) {
                     disabled={weekend}
                     onClick={() => handleDateSelect(date)}
                   >
-                    <span className="date-label">{formatDateLabel(date)}</span>
+                    <span className="date-label">{formatShortDate(date)}</span>
                     {weekend && <span className="date-badge">выходной</span>}
                   </button>
                 );
@@ -406,6 +396,12 @@ export function BookingPage({ now }: BookingPageProps) {
                 {submitMessage}
               </p>
             )}
+
+            {guestErrors.booking?.map((message) => (
+              <p className="form-error" role="alert" key={message}>
+                {message}
+              </p>
+            ))}
 
             {selectedSlot && selectedType && (
               <form
