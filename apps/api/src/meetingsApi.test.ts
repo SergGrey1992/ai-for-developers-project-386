@@ -290,6 +290,48 @@ describe("POST /meetings: пересечения", () => {
   });
 });
 
+describe("POST /meetings: страж пересечений", () => {
+  it("отклонённая пересекающаяся запись не создаёт встречу и не меняет выдачу слотов", async () => {
+    const app = await startApp();
+    const type60 = await createType(app, 60);
+    const type45 = await createType(app, 45);
+    const type30 = await createType(app, 30);
+    expect((await book(app, type60, "2026-12-04T10:00:00+03:00")).statusCode).toBe(201);
+    const before = await freeStarts(app, type30);
+    expect(before).not.toContain("10:00");
+    expect(before).not.toContain("10:30");
+
+    const rejected = await book(app, type45, "2026-12-04T10:30:00+03:00");
+    const after = await freeStarts(app, type30);
+    const sameSlotAgain = await book(app, type60, "2026-12-04T10:00:00+03:00");
+    const free = await book(app, type30, "2026-12-04T11:00:00+03:00");
+    await app.close();
+
+    expect(rejected.statusCode).toBe(409);
+    expect(after).toEqual(before);
+    expect(sameSlotAgain.statusCode).toBe(409);
+    expect(free.statusCode).toBe(201);
+  });
+
+  it("после 409 слот пересечения остаётся свободным для не пересекающейся записи", async () => {
+    const app = await startApp();
+    const type60 = await createType(app, 60);
+    const type45 = await createType(app, 45);
+    expect((await book(app, type60, "2026-12-04T10:00:00+03:00")).statusCode).toBe(201);
+
+    const rejected = await book(app, type45, "2026-12-04T09:45:00+03:00");
+    const neighbour = await book(app, type45, "2026-12-04T11:15:00+03:00");
+    const starts = await freeStarts(app, type45);
+    await app.close();
+
+    expect(rejected.statusCode).toBe(409);
+    expect(neighbour.statusCode).toBe(201);
+    expect(starts).not.toContain("09:45");
+    expect(starts).not.toContain("11:15");
+    expect(starts).toContain("12:00");
+  });
+});
+
 describe("POST /meetings: конкурентность", () => {
   it("при N одновременных запросах в один слот создаётся ровно одна встреча", async () => {
     const app = await startApp();
