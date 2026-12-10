@@ -32,7 +32,14 @@ test("владелец создаёт тип встречи, гость запи
     .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-date") ?? ""));
   const targetDate = enabledDates.find((date) => date > today);
   expect(targetDate, "в окне записи есть будний день после сегодняшнего").toBeTruthy();
-  await page.locator(`button[data-date="${targetDate}"]`).click();
+  const dateButton = page.locator(`button[data-date="${targetDate}"]`);
+  const alreadySelected = (await dateButton.getAttribute("aria-checked")) === "true";
+  const slotsResponse = alreadySelected
+    ? null
+    : page.waitForResponse((response) => response.url().includes(`/slots?date=${targetDate}`));
+  await dateButton.click();
+  await slotsResponse;
+  await expect(page.getByText("Загружаем свободное время…")).toBeHidden();
 
   const heading = (await page.locator(".slots-heading").textContent()) ?? "";
   const dateLabel = heading.split(" — ")[0];
