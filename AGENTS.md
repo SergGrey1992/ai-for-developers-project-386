@@ -18,6 +18,7 @@ packages/sdk          сгенерированный TypeScript-клиент
 
 - `mise run check` — обязательная полная проверка перед коммитом и пушем (генерация, lint, format, типы, `test`, `test:e2e`); её же запускает CI.
 - Свежий клон: `mise trust && mise install && mise run install` (ставит и Chromium).
+- Docker: `Dockerfile` в корне собирает один образ с API и фронтендом (`docker build -t call-calendar .`, `docker run -e PORT=8080 -p 8080:8080 call-calendar`); подробности в `README.md`.
 - Один тест: `mise exec -- pnpm --filter @call-calendar/api exec vitest run src/app.test.ts` (для web аналогично с `@call-calendar/web`).
 
 ## Генерация

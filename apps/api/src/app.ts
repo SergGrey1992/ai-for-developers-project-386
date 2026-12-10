@@ -15,6 +15,7 @@ import {
   overlapsAny,
   resolveBookableStart,
 } from "./slots.js";
+import { registerWebServing, stripApiPrefix } from "./webServing.js";
 
 const specification = fileURLToPath(
   new URL("../../../packages/contract/openapi/openapi.yaml", import.meta.url),
@@ -31,10 +32,14 @@ function validationError(field: string, message: string) {
 export type BuildAppOptions = {
   logger?: boolean;
   now?: () => Date;
+  webRoot?: string;
 };
 
 export function buildApp(options: BuildAppOptions = {}) {
-  const app = Fastify({ logger: options.logger ?? false });
+  const app = Fastify({
+    logger: options.logger ?? false,
+    rewriteUrl: options.webRoot ? (request) => stripApiPrefix(request.url ?? "/") : undefined,
+  });
   const meetingTypes = createMeetingTypesStore();
   const meetings = createMeetingsStore();
   const now = options.now ?? (() => new Date());
@@ -149,6 +154,10 @@ export function buildApp(options: BuildAppOptions = {}) {
     specification,
     serviceHandlers,
   });
+
+  if (options.webRoot) {
+    registerWebServing(app, options.webRoot);
+  }
 
   return app;
 }
