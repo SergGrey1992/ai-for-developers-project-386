@@ -190,6 +190,42 @@ mise run test:e2e   # Playwright: настоящие API и web в Chromium
 - `hk` устанавливает `pre-commit` (линтер и форматтер для изменённых файлов) и `pre-push` (`mise run check`). Установить хуки: `mise exec -- hk install`.
 - GitHub Actions запускает `mise run install` и `mise run check` (включая e2e; перед ними ставятся системные зависимости Chromium) на каждый push и pull request — см. `.github/workflows/ci.yml`.
 
+## Автотриаж GitHub Issues
+
+Новые обращения автоматически разбирает OpenCode — workflow `.github/workflows/opencode-triage.yml`. Он запускается на событие `issues` типа `opened`, поэтому комментарии и правки уже открытого обращения новый разбор не запускают.
+
+### Кого пропускает
+
+Workflow не запускается, если:
+
+- автор — бот (`type: Bot` или логин заканчивается на `[bot]`);
+- автор не доверенный: `author_association` не `OWNER`, `MEMBER` или `COLLABORATOR`;
+- на обращении уже есть метка `ready-for-agent`, `ready-for-human` или `wontfix` — такие задачи подготовили скиллы или они уже не требуют работы.
+
+Пропущенный запуск виден в Actions как skipped job, а сами условия записаны в `if` job в файле workflow.
+
+### Что делает агент
+
+Агент читает обращение, `AGENTS.md`, `docs/agents/`, глоссарий и код приложения, проверяет, не реализовано ли уже запрошенное, и:
+
+- при нехватке информации задаёт конкретные вопросы и ставит `needs-info`;
+- при достаточной информации предлагает следующий шаг, ставит одну метку состояния и, если категория очевидна, `bug` или `enhancement`;
+- не меняет код, не создаёт ветки, коммиты и pull request, не закрывает issue.
+
+Комментарии агента начинаются с пометки, что это результат AI-триажа.
+
+### Модель, доступы и ограничения
+
+- **Модель:** `opencode/deepseek-v4.1-flash` (OpenCode Zen). Нужен секрет репозитория `OPENCODE_API_KEY`: **Settings → Secrets and variables → Actions → New repository secret** (или `gh secret set OPENCODE_API_KEY`). `GITHUB_TOKEN` встроенный, отдельный секрет для него не нужен.
+- **Права:** только `contents: read` и `issues: write`. Токен передаётся агенту как `GITHUB_TOKEN` и `GH_TOKEN`; прав на запись в код, создание PR и деплой у него нет.
+- **Тайм-аут:** `timeout-minutes: 15`. Если разбор не уложился, запуск прерывается.
+- **Параллельность:** `concurrency` с группой на репозиторий и `cancel-in-progress: false` — одновременно выполняется не больше одного разбора; запуски, пришедшие во время разбора, ждут, а GitHub хранит только один ожидающий запуск на группу.
+
+### Где смотреть результат
+
+- **Issues → нужное обращение:** комментарий агента и выставленные метки.
+- **Actions → OpenCode Triage:** логи запуска, пропуски и ошибки; пропущенный запуск отображается как skipped job.
+
 ## Релизы
 
 Релизы автоматизирует [release-please](https://github.com/googleapis/release-please) — см. `.github/workflows/release-please.yml`. Workflow запускается на push в `main` и:
