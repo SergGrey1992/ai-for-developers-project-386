@@ -104,12 +104,17 @@ jobs:
           EOF
           )
 
+          run_status=0
           opencode run --standalone --auto --archived --format json \
-            --model opencode/deepseek-v4.1-flash "$prompt" > "$RUNNER_TEMP/opencode.jsonl"
+            --model opencode/deepseek-v4.1-flash "$prompt" < /dev/null \
+            > "$RUNNER_TEMP/opencode.jsonl" || run_status=$?
 
-          jq -ser '
+          jq -ser --argjson status "$run_status" '
             if any(.[]; .type == "error") then
-              error([.[] | select(.type == "error") | .error][-1].data.message // "OpenCode execution failed")
+              ([.[] | select(.type == "error") | .error] | last)
+              | error(.message // .data.message // "OpenCode execution failed")
+            elif $status != 0 then
+              error("OpenCode exited with status \($status)")
             else
               [.[] | select(.type == "text") | (.part.text // .text // empty) | select(test("\\S"))]
               | last // error("OpenCode returned no text")
