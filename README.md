@@ -190,6 +190,17 @@ mise run test:e2e   # Playwright: настоящие API и web в Chromium
 - `hk` устанавливает `pre-commit` (линтер и форматтер для изменённых файлов) и `pre-push` (`mise run check`). Установить хуки: `mise exec -- hk install`.
 - GitHub Actions запускает `mise run install` и `mise run check` (включая e2e; перед ними ставятся системные зависимости Chromium) на каждый push и pull request — см. `.github/workflows/ci.yml`.
 
+## OpenCode по команде в GitHub
+
+Workflow `.github/workflows/opencode.yml` запускает OpenCode CLI `2.5.1` по команде `/oc <запрос>` или `/opencode <запрос>` в новом комментарии к issue, PR или строке diff. Команда должна стоять в начале комментария. Вызов доступен доверенным участникам с правом записи в репозиторий. Комментарии ботов и PR из форков пропускаются.
+
+В **Settings → Secrets and variables → Actions** добавьте два секрета репозитория:
+
+- `OPENCODE_API_KEY` — ключ OpenCode Console из пространства Hexlet Students для модели `opencode/deepseek-v4.1-flash`.
+- `AGENT_GITHUB_TOKEN` — fine-grained PAT только для этого репозитория с правами **Contents: Read and write** и **Pull requests: Read and write**. Он используется для push и создания PR. Для issue и комментариев workflow использует встроенный `GITHUB_TOKEN`.
+
+На раннере устанавливаются скиллы `mattpocock/skills`. Например, команда `/oc прочитай docs/agents/ и назови трекер, доступные скиллы и команду проверок` проверяет, что агент видит настройки проекта. Итоговый ответ появится в обсуждении, а прогон — в **Actions → OpenCode**. Тайм-аут задания составляет 15 минут. Для одного issue или PR одновременно работает один запуск. GitHub сохраняет один ожидающий запуск на обсуждение, при новых вызовах он заменяется.
+
 ## Релизы
 
 Релизы автоматизирует [release-please](https://github.com/googleapis/release-please) — см. `.github/workflows/release-please.yml`. Workflow запускается на push в `main` и:
